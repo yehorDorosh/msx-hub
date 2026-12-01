@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MSX Hub — мои ссылки</title>
+<style>
+  :root { --bg: #f5f5f7; --card: #fff; --text: #1d1d1f; --muted: #6e6e73; --accent: #0a66c2; --danger: #c62828; --border: #d2d2d7; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #111; --card: #1c1c1e; --text: #f5f5f7; --muted: #a1a1a6; --accent: #4c9aff; --danger: #ff6b6b; --border: #3a3a3c; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px 16px; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .hint { color: var(--muted); margin: 0 0 20px; }
+  code { background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 1px 6px; }
+  form, .item { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  form { display: grid; gap: 10px; margin-bottom: 24px; }
+  label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+  input, select { font: inherit; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); width: 100%; }
+  button { font: inherit; border: 0; border-radius: 8px; padding: 9px 16px; cursor: pointer; background: var(--accent); color: #fff; }
+  button.del { background: transparent; color: var(--danger); padding: 6px 10px; }
+  .list { display: grid; gap: 8px; }
+  .item { display: flex; align-items: center; gap: 12px; padding: 12px 16px; }
+  .item div { flex: 1; min-width: 0; }
+  .item small { display: block; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .error { color: var(--danger); min-height: 1.5em; margin: 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Мои ссылки</h1>
+  <p class="hint">На ТВ в Media Station X укажите адрес: <code id="addr"></code>. Ссылки появятся в разделе «Мои ссылки».</p>
+
+  <form id="form">
+    <label>Тип
+      <select name="type">
+        <option value="video">Видео или поток (mp4, m3u8…)</option>
+        <option value="playlist">M3U-плейлист</option>
+      </select>
+    </label>
+    <label>Название <input name="title" placeholder="Например: Мой канал"></label>
+    <label>Ссылка <input name="url" required placeholder="https://…"></label>
+    <label>Картинка (необязательно) <input name="image" placeholder="https://…/poster.jpg"></label>
+    <p class="error" id="error"></p>
+    <div><button type="submit">Добавить</button></div>
+  </form>
+
+  <div class="list" id="list"></div>
+</main>
+<script>
+  document.getElementById('addr').textContent = location.host;
+  const list = document.getElementById('list');
+  const errorEl = document.getElementById('error');
+
+  async function refresh() {
+    const res = await fetch('/api/links');
+    const links = await res.json();
+    if (!res.ok) { list.replaceChildren(); errorEl.textContent = links.error; return; }
+    list.replaceChildren(...links.map((l) => {
+      const row = document.createElement('div');
+      row.className = 'item';
+      const info = document.createElement('div');
+      info.textContent = l.title;
+      const small = document.createElement('small');
+      small.textContent = (l.type === 'playlist' ? 'Плейлист · ' : 'Видео · ') + l.url;
+      info.append(small);
+      const del = document.createElement('button');
+      del.className = 'del';
+      del.textContent = 'Удалить';
+      del.onclick = async () => { await fetch('/api/links/' + encodeURIComponent(l.id), { method: 'DELETE' }); refresh(); };
+      row.append(info, del);
+      return row;
+    }));
+    if (!links.length) list.innerHTML = '<p class="hint">Ссылок пока нет.</p>';
+  }
+
+  document.getElementById('form').onsubmit = async (e) => {
+    e.preventDefault();
+    errorEl.textContent = '';
+    const body = Object.fromEntries(new FormData(e.target));
+    const res = await fetch('/api/links', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    if (!res.ok) { errorEl.textContent = (await res.json()).error; return; }
+    e.target.reset();
+    refresh();
+  };
+
+  refresh();
+</script>
+</body>
+</html>

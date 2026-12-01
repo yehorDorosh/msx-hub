@@ -1,0 +1,42 @@
+{
+  "name": "MSX Hub",
+  "port": 8080,
+  "iptv": [
+    { "name": "Украина", "url": "https://iptv-org.github.io/iptv/countries/ua.m3u" },
+    { "name": "На украинском языке", "url": "https://iptv-org.github.io/iptv/languages/ukr.m3u" },
+    { "name": "Фильмы", "url": "https://iptv-org.github.io/iptv/categories/movies.m3u" },
+    { "name": "Детские", "url": "https://iptv-org.github.io/iptv/categories/kids.m3u" },
+    { "name": "Документальные", "url": "https://iptv-org.github.io/iptv/categories/documentary.m3u" },
+    { "name": "Музыка", "url": "https://iptv-org.github.io/iptv/categories/music.m3u" },
+    { "name": "Новости", "url": "https://iptv-org.github.io/iptv/categories/news.m3u" },
+    { "name": "Весь мир по странам", "url": "https://iptv-org.github.io/iptv/index.country.m3u" }
+  ],
+  "archive": [
+    { "id": "feature_films", "name": "Художественные фильмы" },
+    { "id": "classic_tv", "name": "Классическое ТВ" },
+    { "id": "classic_cartoons", "name": "Классические мультфильмы" },
+    { "id": "animationandcartoons", "name": "Анимация" },
+    { "id": "SciFi_Horror", "name": "Фантастика и ужасы" },
+    { "id": "Film_Noir", "name": "Нуар" },
+    { "id": "silent_films", "name": "Немое кино" },
+    { "id": "prelinger", "name": "Хроника и документальное (Prelinger)" }
+  ],
+  "hdrezka": {
+    "enabled": true,
+    "origin": "https://rezka.ag",
+    "quality": "1080p",
+    "cookies": {},
+    "login": { "email": "", "password": "" },
+    "translatorsPriority": [56, 105, 111],
+    "translatorsNonPriority": [238],
+    "sections": [
+      { "name": "Новинки", "path": "/new/", "filter": "last" },
+      { "name": "Фильмы · новые", "path": "/films/", "filter": "last" },
+      { "name": "Фильмы · популярные", "path": "/films/", "filter": "popular" },
+      { "name": "Сериалы · новые", "path": "/series/", "filter": "last" },
+      { "name": "Сериалы · популярные", "path": "/series/", "filter": "popular" },
+      { "name": "Мультфильмы", "path": "/cartoons/", "filter": "popular" },
+      { "name": "Аниме", "path": "/animation/", "filter": "popular" }
+    ]
+  }
+}
