@@ -8,6 +8,7 @@ const { HdRezka, pickVideo } = require('../lib/hdrezka');
 const { VIDEO_PROPERTIES } = require('../lib/msx');
 
 const SETTINGS_FILE = path.join(__dirname, '..', 'data', 'hdrezka.json');
+const STATUS_FILE = path.join(__dirname, '..', 'data', 'hdrezka-status.json');
 const QUALITIES = ['4K', '2K', '1080p Ultra', '1080p', '720p', '480p', '360p'];
 const PREMIUM_QUALITIES = new Set(['4K', '2K', '1080p Ultra']);
 
@@ -110,6 +111,105 @@ async function rememberWatched({ u, t, s, e, d }) {
   });
 }
 
+// --- Заблокированные в регионе фильмы ---
+// В списках каталога сайт не говорит, что видео закрыто, это видно только на странице фильма.
+// Поэтому после показа списка страницы его фильмов проверяются в фоне, а результат хранится
+// в data/hdrezka-status.json: { "<url страницы>": { "r": 1 | 0, "at": <ms> } }. При следующем
+// открытии списка у заблокированных карточек есть метка.
+const STATUS_TTL = 7 * 24 * 3600e3;
+const STATUS_MAX = 5000;
+const CHECK_CONCURRENCY = 2;
+const CHECK_PAUSE_ON_ERROR = 10 * 60e3;
+
+let statusCache = null;
+let statusSaveTimer = null;
+
+function statuses() {
+  if (!statusCache) {
+    try {
+      statusCache = JSON.parse(fs.readFileSync(STATUS_FILE, 'utf8'));
+    } catch {
+      statusCache = {};
+    }
+  }
+  return statusCache;
+}
+
+function saveStatusesSoon() {
+  if (statusSaveTimer) return;
+  statusSaveTimer = setTimeout(() => {
+    statusSaveTimer = null;
+    const all = statuses();
+    const keys = Object.keys(all);
+    // Самые старые записи выкидываем, чтобы файл не рос бесконечно.
+    if (keys.length > STATUS_MAX) {
+      keys.sort((a, b) => all[a].at - all[b].at).slice(0, keys.length - STATUS_MAX).forEach((k) => delete all[k]);
+    }
+    try {
+      fs.mkdirSync(path.dirname(STATUS_FILE), { recursive: true });
+      fs.writeFileSync(STATUS_FILE, JSON.stringify(all));
+    } catch (err) {
+      console.error(new Date().toISOString(), 'hdrezka status', err.message);
+    }
+  }, 2000);
+}
+
+function recordStatus(info) {
+  const all = statuses();
+  const r = info.restricted ? 1 : 0;
+  const prev = all[info.url];
+  if (prev && prev.r === r && Date.now() - prev.at < STATUS_TTL / 2) return;
+  all[info.url] = { r, at: Date.now() };
+  saveStatusesSoon();
+}
+
+// true — заблокирован, false — доступен, undefined — ещё не проверяли (или проверка устарела).
+function knownRestricted(pageUrl) {
+  if (!client) return undefined;
+  // Тот же ключ, что info.url в HdRezka.get().
+  const st = statuses()[client.url(String(pageUrl).split('.html')[0] + '.html')];
+  if (!st || Date.now() - st.at > STATUS_TTL) return undefined;
+  return st.r === 1;
+}
+
+const checkQueue = [];
+const checkQueued = new Set();
+let checkWorkers = 0;
+let checkPausedUntil = 0;
+
+function queueChecks(urls) {
+  for (const u of urls) {
+    if (!u || checkQueued.has(u) || knownRestricted(u) !== undefined) continue;
+    checkQueued.add(u);
+    checkQueue.push(u);
+  }
+  while (checkWorkers < CHECK_CONCURRENCY && checkQueue.length) {
+    checkWorkers++;
+    runChecks().finally(() => { checkWorkers--; });
+  }
+}
+
+async function runChecks() {
+  while (checkQueue.length && Date.now() >= checkPausedUntil) {
+    const u = checkQueue.shift();
+    try {
+      await getInfo(u);
+    } catch (err) {
+      // Капча или сайт недоступен: не долбим его дальше, остальное проверим в следующий раз.
+      console.error(new Date().toISOString(), 'hdrezka check', err.message);
+      checkPausedUntil = Date.now() + CHECK_PAUSE_ON_ERROR;
+      checkQueue.splice(0).forEach((x) => checkQueued.delete(x));
+    } finally {
+      checkQueued.delete(u);
+    }
+  }
+}
+
+// Метка на карточке заблокированного фильма.
+function restrictedMark(pageUrl) {
+  return knownRestricted(pageUrl) ? { badge: 'Недоступно', badgeColor: 'msx-red' } : {};
+}
+
 // plural(5, ['запрос', 'запроса', 'запросов']) → '5 запросов'
 function plural(n, [one, few, many]) {
   const m10 = n % 10;
@@ -171,10 +271,12 @@ function root(base) {
 
 // extra — добавка к адресу панели (например &sq=запрос, чтобы запомнить поиск при открытии фильма).
 function grid(base, headline, items, nextAction, extra = '') {
+  queueChecks(items.map((i) => i.url));
   const out = items.map((i) => ({
     title: i.title,
     titleFooter: i.info,
     image: i.image,
+    ...restrictedMark(i.url),
     action: `panel:${base}/msx/hdrezka/item?u=${enc(i.url)}${extra}`,
   }));
   if (nextAction) out.push({ title: 'Ещё →', image: null, icon: 'msx-white-soft:navigate-next', action: nextAction });
@@ -224,6 +326,7 @@ function watched(base, clear) {
     title: w.name,
     titleFooter: watchedLabel(w),
     image: w.image,
+    ...restrictedMark(w.url),
     action: `panel:${base}/msx/hdrezka/item?u=${enc(w.url)}`,
   }));
   items.push(list.length
@@ -239,7 +342,11 @@ function watched(base, clear) {
 
 async function getInfo(url) {
   const r = await rezka();
-  return cached(`hr:p:${r.url(url)}`, TTL_PAGE, () => r.get(url));
+  return cached(`hr:p:${r.url(url)}`, TTL_PAGE, async () => {
+    const info = await r.get(url);
+    recordStatus(info);
+    return info;
+  });
 }
 
 function playUrl(base, params) {
@@ -291,13 +398,15 @@ async function item(base, url, sq) {
   if (sq) rememberSearch(sq);
   const isSeries = info.type === 'tv_series';
   const details = [
+    info.restricted ? `{col:msx-red}{ico:block} ${info.restricted}{col}` : null,
     [info.releaseYear, info.info['Страна'], info.info['Время']].filter(Boolean).join(' · '),
     info.info['Жанр'],
     info.rating ? `Рейтинг HDRezka: ${info.rating.value} (${info.rating.votes})` : info.info['Рейтинги'],
     info.description.slice(0, 600) || 'Описания нет.',
   ].filter(Boolean).join('{br}{br}');
 
-  const buttons = info.translators.map((t) => {
+  // Заблокированный в регионе фильм: вместо озвучек одна неактивная кнопка, остальные части франшизы оставляем.
+  const buttons = info.restricted ? [] : info.translators.map((t) => {
     const label = t.premium ? `${t.name} · премиум` : t.name;
     return isSeries
       ? {
@@ -321,10 +430,12 @@ async function item(base, url, sq) {
     label: `Часть: ${p.title}${p.year ? ` (${p.year})` : ''}`,
     action: `panel:${base}/msx/hdrezka/item?u=${enc(p.url)}`,
   }));
-  if (!buttons.length) buttons.push({ type: 'button', icon: 'block', label: 'Видео недоступно', enable: false });
+  if (!buttons.length) {
+    buttons.push({ type: 'button', icon: 'block', label: info.restricted ? 'Недоступно в вашем регионе' : 'Видео недоступно', enable: false });
+  }
 
   // Сетка панели 8x6: на первой странице постер, описание и 2 кнопки, дальше по 6 кнопок.
-  const all = [...(await continueButtons(base, info)), ...buttons, ...parts];
+  const all = [...(info.restricted ? [] : await continueButtons(base, info)), ...buttons, ...parts];
   const pages = [{
     items: [
       { type: 'space', layout: '0,0,2,4', image: info.thumbnail, imageFiller: 'height' },
