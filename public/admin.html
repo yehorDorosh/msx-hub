@@ -5,33 +5,47 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MSX Hub — мои ссылки</title>
 <style>
-  :root { --bg: #f5f5f7; --card: #fff; --text: #1d1d1f; --muted: #6e6e73; --accent: #0a66c2; --danger: #c62828; --border: #d2d2d7; }
+  :root { --bg: #f5f5f7; --card: #fff; --text: #1d1d1f; --muted: #6e6e73; --accent: #0a66c2; --danger: #c62828; --border: #d2d2d7; --pill: #e8e8ed; }
   @media (prefers-color-scheme: dark) {
-    :root { --bg: #111; --card: #1c1c1e; --text: #f5f5f7; --muted: #a1a1a6; --accent: #4c9aff; --danger: #ff6b6b; --border: #3a3a3c; }
+    :root { --bg: #111; --card: #1c1c1e; --text: #f5f5f7; --muted: #a1a1a6; --accent: #4c9aff; --danger: #ff6b6b; --border: #3a3a3c; --pill: #2c2c2e; }
   }
   * { box-sizing: border-box; }
-  body { margin: 0; padding: 24px 16px; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, sans-serif; }
+  body { margin: 0; padding: 32px 16px; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, sans-serif; }
   main { max-width: 760px; margin: 0 auto; }
-  h1 { font-size: 22px; margin: 0 0 4px; }
-  .hint { color: var(--muted); margin: 0 0 20px; }
-  code { background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 1px 6px; }
-  form, .item { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
-  form { display: grid; gap: 10px; margin-bottom: 24px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  h2 { font-size: 15px; margin: 0 0 10px; color: var(--muted); font-weight: 600; display: flex; justify-content: space-between; }
+  .hint { color: var(--muted); margin: 0 0 24px; }
+  code { background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 1px 6px; font-size: 13px; }
+
+  form, .item { background: var(--card); border: 1px solid var(--border); border-radius: 12px; }
+  form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px 16px; padding: 20px; margin-bottom: 32px; }
+  form .wide { grid-column: 1 / -1; }
+  @media (max-width: 600px) { form { grid-template-columns: minmax(0, 1fr); } }
   label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
-  input, select { font: inherit; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); width: 100%; }
-  button { font: inherit; border: 0; border-radius: 8px; padding: 9px 16px; cursor: pointer; background: var(--accent); color: #fff; }
-  button.del { background: transparent; color: var(--danger); padding: 6px 10px; }
-  .list { display: grid; gap: 8px; }
-  .item { display: flex; align-items: center; gap: 12px; padding: 12px 16px; }
-  .item div { flex: 1; min-width: 0; }
-  .item small { display: block; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .error { color: var(--danger); min-height: 1.5em; margin: 0; }
+  input, select { font: inherit; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); width: 100%; min-width: 0; }
+  input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
+  .actions { display: flex; align-items: center; gap: 12px; }
+  button { font: inherit; border: 0; border-radius: 8px; padding: 9px 18px; cursor: pointer; background: var(--accent); color: #fff; }
+  button.del { background: transparent; color: var(--danger); padding: 6px 10px; flex: none; }
+  button.del:hover { background: color-mix(in srgb, var(--danger) 12%, transparent); }
+  .error { color: var(--danger); margin: 0; }
+
+  /* minmax(0, 1fr): иначе строка сетки растягивается под длинную ссылку и кнопка уезжает за экран. */
+  .list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .item { display: flex; align-items: center; gap: 14px; padding: 10px 12px 10px 10px; min-width: 0; }
+  .thumb { flex: none; width: 48px; height: 48px; border-radius: 8px; background: var(--pill) center / cover no-repeat; display: grid; place-items: center; color: var(--muted); font-size: 20px; }
+  .info { flex: 1; min-width: 0; }
+  .title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .meta { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; color: var(--muted); }
+  .pill { flex: none; background: var(--pill); border-radius: 999px; padding: 0 8px; font-size: 12px; }
+  .meta a { color: inherit; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .meta a:hover { color: var(--accent); text-decoration: underline; }
 </style>
 </head>
 <body>
 <main>
   <h1>Мои ссылки</h1>
-  <p class="hint">На ТВ в Media Station X укажите адрес: <code id="addr"></code>. Ссылки появятся в разделе «Мои ссылки».</p>
+  <p class="hint">На ТВ в Media Station X укажите адрес <code id="addr"></code>. Ссылки появятся в разделе «Мои ссылки».</p>
 
   <form id="form">
     <label>Тип
@@ -41,39 +55,62 @@
       </select>
     </label>
     <label>Название <input name="title" placeholder="Например: Мой канал"></label>
-    <label>Ссылка <input name="url" required placeholder="https://…"></label>
-    <label>Картинка (необязательно) <input name="image" placeholder="https://…/poster.jpg"></label>
-    <p class="error" id="error"></p>
-    <div><button type="submit">Добавить</button></div>
+    <label class="wide">Ссылка <input name="url" required placeholder="https://…"></label>
+    <label class="wide">Картинка (необязательно) <input name="image" placeholder="https://…/poster.jpg"></label>
+    <div class="actions wide"><button type="submit">Добавить</button><p class="error" id="error"></p></div>
   </form>
 
+  <h2><span>Добавленные</span><span id="count"></span></h2>
   <div class="list" id="list"></div>
 </main>
 <script>
   document.getElementById('addr').textContent = location.host;
   const list = document.getElementById('list');
+  const countEl = document.getElementById('count');
   const errorEl = document.getElementById('error');
+
+  function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  function row(l) {
+    const isPlaylist = l.type === 'playlist';
+    const thumb = el('div', 'thumb', l.image ? '' : (isPlaylist ? '☰' : '▶'));
+    if (l.image) thumb.style.backgroundImage = `url("${encodeURI(l.image)}")`;
+
+    const info = el('div', 'info');
+    const title = el('div', 'title', l.title || l.url);
+    title.title = l.title || '';
+    const meta = el('div', 'meta');
+    const link = el('a', '', l.url);
+    link.href = l.url;
+    link.target = '_blank';
+    link.rel = 'noreferrer';
+    link.title = l.url;
+    meta.append(el('span', 'pill', isPlaylist ? 'Плейлист' : 'Видео'), link);
+    info.append(title, meta);
+
+    const del = el('button', 'del', 'Удалить');
+    del.onclick = async () => {
+      if (!confirm(`Удалить «${l.title || l.url}»?`)) return;
+      await fetch('/api/links/' + encodeURIComponent(l.id), { method: 'DELETE' });
+      refresh();
+    };
+
+    const r = el('div', 'item');
+    r.append(thumb, info, del);
+    return r;
+  }
 
   async function refresh() {
     const res = await fetch('/api/links');
     const links = await res.json();
-    if (!res.ok) { list.replaceChildren(); errorEl.textContent = links.error; return; }
-    list.replaceChildren(...links.map((l) => {
-      const row = document.createElement('div');
-      row.className = 'item';
-      const info = document.createElement('div');
-      info.textContent = l.title;
-      const small = document.createElement('small');
-      small.textContent = (l.type === 'playlist' ? 'Плейлист · ' : 'Видео · ') + l.url;
-      info.append(small);
-      const del = document.createElement('button');
-      del.className = 'del';
-      del.textContent = 'Удалить';
-      del.onclick = async () => { await fetch('/api/links/' + encodeURIComponent(l.id), { method: 'DELETE' }); refresh(); };
-      row.append(info, del);
-      return row;
-    }));
-    if (!links.length) list.innerHTML = '<p class="hint">Ссылок пока нет.</p>';
+    if (!res.ok) { list.replaceChildren(); countEl.textContent = ''; errorEl.textContent = links.error; return; }
+    countEl.textContent = links.length || '';
+    list.replaceChildren(...(links.length ? links.map(row) : [el('p', 'hint', 'Ссылок пока нет.')]));
   }
 
   document.getElementById('form').onsubmit = async (e) => {
